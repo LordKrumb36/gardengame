@@ -59,8 +59,14 @@ npm run preview   # Produktions-Build lokal testen
 - **Mega-Brause (`mega_can`)** – 8,5 Sek. breiter 3-fach Wasserfächer ohne Wasserverbrauch + Turbo-Wachstum für Sprossen
 
 ## Gartenplaner-Integration
-- **Iframe-Modus:** Über `?embed=1` werden äußerer Rahmen und Footer ausgeblendet.
+- **Iframe-Modus:** Über `?embed=1` werden äußerer Rahmen und Footer ausgeblendet (z. B. `https://gardengame-phi.vercel.app/?embed=1`).
 - **Score-Event:** Bei Spielende sendet das Spiel `window.parent.postMessage({ type: 'GARDENGAME_SCORE', score, highScore, wave, harvested, scared }, '*')`.
+
+## Deployment & Repository
+- **Live-URL (Vercel):** https://gardengame-phi.vercel.app
+- **GitHub-Repo:** https://github.com/LordKrumb36/gardengame (Branch `main`)
+- **Vercel-Projekt:** `gardengame` (Team `brendanerler-1118s-projects`, Framework `Vite`, Auto-Deploy bei Push auf `main`)
+- **Update-Workflow:** Änderungen lokal testen & per `npm run build` prüfen, dann committen und auf `origin/main` pushen – Vercel baut und veröffentlicht das Update automatisch.
 
 ## Konventionen für Weiterentwicklungen
 - Alle neuen Sprites als kompakte Pixel-Matrizen in `src/game/sprites.ts` anlegen (Palette wiederverwenden oder erweitern, keine unscharfen Vektor-Skalierungen im Gameplay-Canvas).
