@@ -60,7 +60,7 @@ npm run preview   # Produktions-Build lokal testen
 
 ## Gartenplaner-Integration
 - **Iframe-Modus:** Über `?embed=1` werden äußerer Rahmen und Footer ausgeblendet (z. B. `https://gardengame-phi.vercel.app/?embed=1`).
-- **Score-Event:** Bei Spielende sendet das Spiel `window.parent.postMessage({ type: 'GARDENGAME_SCORE', score, highScore, wave, harvested, scared }, '*')`.
+- **Score-Event:** Bei Spielende (sowie bei `pagehide`, Neustart und Titelrückkehr) sendet das Spiel `window.parent.postMessage({ type: 'GARDENGAME_SCORE', score, highScore, wave, harvested, scared }, targetOrigin)` an den Origin des einbettenden Elternfensters (`document.referrer`).
 
 ## Deployment & Repository
 - **Live-URL (Vercel):** https://gardengame-phi.vercel.app

@@ -136,7 +136,9 @@ export class GardenGameEngine {
 
   private hudCallback: (snapshot: HudSnapshot) => void;
   private hudSyncAccum = 0;
-  private progressSavedForRun = false;
+  private savedHarvested = 0;
+  private savedScared = 0;
+  private waveHeartBonus = false;
 
   constructor(onHudUpdate: (snapshot: HudSnapshot) => void) {
     this.hudCallback = onHudUpdate;
@@ -217,6 +219,9 @@ export class GardenGameEngine {
   }
 
   public startNewGame(): void {
+    if (this.phase === 'playing' || this.phase === 'paused' || this.phase === 'wave_clear') {
+      this.persistProgress();
+    }
     audio.unlock();
     audio.startMusic();
     this.phase = 'playing';
@@ -226,7 +231,9 @@ export class GardenGameEngine {
     this.combo = 0;
     this.comboTimer = 0;
     this.stats = createEmptyStats();
-    this.progressSavedForRun = false;
+    this.savedHarvested = 0;
+    this.savedScared = 0;
+    this.waveHeartBonus = false;
 
     this.player = createInitialPlayer();
     this.veggies = [];
@@ -249,6 +256,7 @@ export class GardenGameEngine {
     this.waveTarget = cfg.targetHarvest;
     this.waveBannerText = cfg.banner;
     this.waveSubtitleText = cfg.subtitle;
+    this.waveHeartBonus = false;
     this.waveIntroBannerTimer = 2.9;
     this.veggieSpawnTimer = 0.4;
     this.animalSpawnTimer = 1.8;
@@ -275,26 +283,58 @@ export class GardenGameEngine {
 
   public toggleMute(): void {
     audio.muted = !audio.muted;
+    if (audio.muted) {
+      audio.stopMusic();
+    } else if (audio.musicEnabled && this.phase === 'playing') {
+      audio.startMusic();
+    }
     this.emitHud();
   }
 
   public toggleMusic(): void {
     audio.musicEnabled = !audio.musicEnabled;
-    if (audio.musicEnabled && this.phase === 'playing') {
+    if (!audio.musicEnabled) {
+      audio.stopMusic();
+    } else if (this.phase === 'playing') {
       audio.startMusic();
     }
     this.emitHud();
   }
 
   public returnToTitle(): void {
+    if (this.phase === 'playing' || this.phase === 'paused' || this.phase === 'wave_clear') {
+      this.persistProgress();
+    }
     audio.stopMusic();
     this.phase = 'title';
     this.setupTitleShowcase();
     this.emitHud();
   }
 
+  public dispose(): void {
+    audio.stopMusic();
+  }
+
   public getPhase(): GamePhase {
     return this.phase;
+  }
+
+  public persistProgress(): void {
+    if (this.phase !== 'playing' && this.phase !== 'paused' && this.phase !== 'wave_clear') return;
+
+    const harvested = this.stats.harvestedTotal;
+    const scared = this.stats.scaredTotal;
+    const saved = saveProgress({
+      score: this.score,
+      wave: this.wave,
+      harvested,
+      scared,
+      harvestedDelta: Math.max(0, harvested - this.savedHarvested),
+      scaredDelta: Math.max(0, scared - this.savedScared),
+    });
+    this.savedHarvested = harvested;
+    this.savedScared = scared;
+    this.highScore = saved.highScore;
   }
 
   public update(dtRaw: number, input: InputState): void {
@@ -303,17 +343,19 @@ export class GardenGameEngine {
 
     this.updateAmbient(dt);
 
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    }
+
     if (this.phase === 'title') {
       this.updateTitleShowcase(dt);
+      this.updateParticles(dt);
+      this.updateFloatingTexts(dt);
       return;
     }
 
     if (this.phase === 'paused' || this.phase === 'gameover') {
       return;
-    }
-
-    if (this.shakeTimer > 0) {
-      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
     if (this.waveIntroBannerTimer > 0) {
@@ -800,7 +842,7 @@ export class GardenGameEngine {
     }
 
     if (!input.jumpHeld && p.vy < -120) {
-      p.vy *= 0.62;
+      p.vy *= Math.pow(0.62, dt * 60);
     }
 
     // Watering can spray! (Mega-Can costs 0 water and shoots faster!)
@@ -1130,12 +1172,14 @@ export class GardenGameEngine {
       // Annoyed / Curled pause
       if (a.state === 'annoyed' || a.state === 'curled') {
         a.stateTimer -= dt;
-        a.vx *= 0.85;
+        a.vx *= Math.pow(0.85, dt * 60);
         if (a.stateTimer <= 0) {
           a.state = 'seeking';
         }
       } else {
-        let target = this.veggies.find((v) => v.id === a.targetVeggieId && v.growth >= 0.65);
+        let target = this.veggies.find(
+          (v) => v.id === a.targetVeggieId && v.growth >= 0.65 && this.isVeggieReachable(a, v),
+        );
         if (!target) {
           target = this.pickTargetVeggieForAnimal(a);
           a.targetVeggieId = target ? target.id : null;
@@ -1192,7 +1236,7 @@ export class GardenGameEngine {
             if (a.kind === 'rabbit') {
               a.hopCooldown -= dt;
               if (a.onGround && a.hopCooldown <= 0) {
-                a.vy = dy < -20 ? -255 : -175;
+                a.vy = dy < -20 ? -295 : -175;
                 a.vx = dir * (cfg.speed * 1.28);
                 a.onGround = false;
                 a.hopCooldown = 0.55 + Math.random() * 0.25;
@@ -1392,19 +1436,23 @@ export class GardenGameEngine {
     }
   }
 
+  private isVeggieReachable(a: Animal, v: Veggie): boolean {
+    const cfg = ANIMAL_CONFIGS[a.kind];
+    const rise = a.y + a.h - v.y;
+    if (rise <= 14) return true;
+    return cfg.canJumpHigh && rise <= (cfg.maxJumpHeight ?? 0);
+  }
+
   private pickTargetVeggieForAnimal(a: Animal): Veggie | undefined {
     const cfg = ANIMAL_CONFIGS[a.kind];
-    const ripe = this.veggies.filter((v) => v.growth >= 0.65);
-    if (ripe.length === 0) return undefined;
-
-    const reachable = cfg.canJumpHigh
-      ? ripe
-      : ripe.filter((v) => v.y >= a.y + a.h - 14);
-    const pool = reachable.length > 0 ? reachable : ripe;
+    const reachable = this.veggies.filter(
+      (v) => v.growth >= 0.65 && this.isVeggieReachable(a, v),
+    );
+    if (reachable.length === 0) return undefined;
 
     let best: Veggie | undefined;
     let bestScore = Infinity;
-    for (const v of pool) {
+    for (const v of reachable) {
       const dist = Math.hypot(v.x - (a.x + a.w / 2), (v.y - (a.y + a.h)) * 1.4);
       const favBonus = v.kind === cfg.favoriteVeggie ? -55 : 0;
       const total = dist + favBonus;
@@ -1563,7 +1611,7 @@ export class GardenGameEngine {
   }
 
   private updateWaterDroplets(dt: number): void {
-    for (let i = this.droplets.length - 1; i >= 0; i--) {
+    dropletLoop: for (let i = this.droplets.length - 1; i >= 0; i--) {
       const d = this.droplets[i];
       d.life -= dt;
       d.vy += 320 * dt;
@@ -1584,10 +1632,9 @@ export class GardenGameEngine {
           v.growth = Math.min(1, v.growth + (d.mega ? 0.3 : 0.16));
           this.spawnBurst(v.x, v.y - 7, '#a4eb6e', 3, 45);
           this.droplets.splice(i, 1);
-          break;
+          continue dropletLoop;
         }
       }
-      if (!this.droplets[i]) continue;
 
       // Check splashing animals!
       for (const a of this.animals) {
@@ -1596,13 +1643,13 @@ export class GardenGameEngine {
           // Prevent multiple droplets from the same burst multi-hitting Donkey/Boss in 1 frame
           if (a.state === 'annoyed') {
             this.droplets.splice(i, 1);
-            break;
+            continue dropletLoop;
           }
           const pushDir: 1 | -1 = d.vx >= 0 ? 1 : -1;
           this.applyScareHit(a, 1, pushDir);
           this.spawnBurst(d.x, d.y, '#70ddff', 5, 65);
           this.droplets.splice(i, 1);
-          break;
+          continue dropletLoop;
         }
       }
     }
@@ -1651,7 +1698,8 @@ export class GardenGameEngine {
     if (this.score > this.highScore) {
       this.highScore = this.score;
     }
-    if (this.hearts < MAX_HEARTS) {
+    this.waveHeartBonus = this.hearts < MAX_HEARTS;
+    if (this.waveHeartBonus) {
       this.hearts += 1;
     }
 
@@ -1676,20 +1724,10 @@ export class GardenGameEngine {
   }
 
   private triggerGameOver(): void {
+    this.persistProgress();
     this.phase = 'gameover';
     audio.stopMusic();
     audio.gameOver();
-
-    if (!this.progressSavedForRun) {
-      this.progressSavedForRun = true;
-      const saved = saveProgress({
-        score: this.score,
-        wave: this.wave,
-        harvested: this.stats.harvestedTotal,
-        scared: this.stats.scaredTotal,
-      });
-      this.highScore = saved.highScore;
-    }
     this.emitHud();
   }
 
@@ -1806,6 +1844,7 @@ export class GardenGameEngine {
         : null,
       waveBannerText: this.waveBannerText,
       waveSubtitleText: this.waveSubtitleText,
+      waveHeartBonus: this.waveHeartBonus,
       stats: {
         ...this.stats,
         harvestedByKind: { ...this.stats.harvestedByKind },

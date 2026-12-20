@@ -30,13 +30,17 @@ export function saveProgress(update: {
   wave: number;
   harvested: number;
   scared: number;
+  harvestedDelta?: number;
+  scaredDelta?: number;
 }): SavedProgress {
   const prev = loadProgress();
+  const harvestedToStore = update.harvestedDelta ?? update.harvested;
+  const scaredToStore = update.scaredDelta ?? update.scared;
   const next: SavedProgress = {
     highScore: Math.max(prev.highScore, update.score),
     bestWave: Math.max(prev.bestWave, update.wave),
-    totalHarvested: prev.totalHarvested + update.harvested,
-    totalScared: prev.totalScared + update.scared,
+    totalHarvested: prev.totalHarvested + harvestedToStore,
+    totalScared: prev.totalScared + scaredToStore,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -44,8 +48,23 @@ export function saveProgress(update: {
     // Ignore storage quota / privacy errors
   }
 
-  // Notify parent frame if embedded inside the Gartenplaner app
-  if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+  let targetOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  if (typeof document !== 'undefined' && document.referrer) {
+    try {
+      targetOrigin = new URL(document.referrer).origin;
+    } catch {
+      targetOrigin = '';
+    }
+  }
+
+  // Notify only the embedding parent's origin, never an arbitrary origin.
+  if (
+    typeof window !== 'undefined' &&
+    window.parent &&
+    window.parent !== window &&
+    targetOrigin &&
+    targetOrigin !== 'null'
+  ) {
     try {
       window.parent.postMessage(
         {
@@ -56,7 +75,7 @@ export function saveProgress(update: {
           harvested: update.harvested,
           scared: update.scared,
         },
-        '*',
+        targetOrigin,
       );
     } catch {
       // Ignore cross-origin postMessage restrictions

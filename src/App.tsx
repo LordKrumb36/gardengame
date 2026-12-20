@@ -63,6 +63,29 @@ export function App() {
     sprayPressed: false,
     sprayHeld: false,
   });
+  const pressedCodesRef = useRef<Set<string>>(new Set());
+  const touchHeldRef = useRef({
+    left: false,
+    right: false,
+    down: false,
+    jump: false,
+    spray: false,
+  });
+
+  const syncInput = () => {
+    const inp = inputRef.current;
+    const pressed = pressedCodesRef.current;
+    const touch = touchHeldRef.current;
+    const anyPressed = (codes: string[]) => codes.some((code) => pressed.has(code));
+
+    inp.left = anyPressed(['ArrowLeft', 'KeyA']) || touch.left;
+    inp.right = anyPressed(['ArrowRight', 'KeyD']) || touch.right;
+    inp.down = anyPressed(['ArrowDown', 'KeyS']) || touch.down;
+    inp.jumpHeld = anyPressed(['ArrowUp', 'KeyW', 'Space']) || touch.jump;
+    inp.up = inp.jumpHeld;
+    inp.sprayHeld =
+      anyPressed(['KeyE', 'KeyF', 'KeyJ', 'KeyX', 'ShiftLeft', 'ShiftRight']) || touch.spray;
+  };
 
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [showTouch, setShowTouch] = useState(false);
@@ -97,7 +120,7 @@ export function App() {
       }
 
       if (code === 'KeyP' || code === 'Escape') {
-        engine.togglePause();
+        if (!e.repeat) engine.togglePause();
         return;
       }
 
@@ -107,62 +130,42 @@ export function App() {
       }
 
       const inp = inputRef.current;
-      if (code === 'ArrowLeft' || code === 'KeyA') inp.left = true;
-      if (code === 'ArrowRight' || code === 'KeyD') inp.right = true;
-      if (code === 'ArrowDown' || code === 'KeyS') inp.down = true;
-      if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
-        if (!inp.jumpHeld) inp.jumpPressed = true;
-        inp.jumpHeld = true;
-        inp.up = true;
-      }
-      if (
+      const wasJumpHeld = inp.jumpHeld;
+      const wasSprayHeld = inp.sprayHeld;
+      pressedCodesRef.current.add(code);
+      syncInput();
+
+      const isJump = code === 'ArrowUp' || code === 'KeyW' || code === 'Space';
+      const isSpray =
         code === 'KeyE' ||
         code === 'KeyF' ||
         code === 'KeyJ' ||
         code === 'KeyX' ||
         code === 'ShiftLeft' ||
-        code === 'ShiftRight'
-      ) {
-        if (!inp.sprayHeld) inp.sprayPressed = true;
-        inp.sprayHeld = true;
-      }
+        code === 'ShiftRight';
+      if (isJump && !wasJumpHeld && inp.jumpHeld) inp.jumpPressed = true;
+      if (isSpray && !wasSprayHeld && inp.sprayHeld) inp.sprayPressed = true;
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      const code = e.code;
-      const inp = inputRef.current;
-      if (code === 'ArrowLeft' || code === 'KeyA') inp.left = false;
-      if (code === 'ArrowRight' || code === 'KeyD') inp.right = false;
-      if (code === 'ArrowDown' || code === 'KeyS') inp.down = false;
-      if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
-        inp.jumpHeld = false;
-        inp.up = false;
-      }
-      if (
-        code === 'KeyE' ||
-        code === 'KeyF' ||
-        code === 'KeyJ' ||
-        code === 'KeyX' ||
-        code === 'ShiftLeft' ||
-        code === 'ShiftRight'
-      ) {
-        inp.sprayHeld = false;
-      }
+      pressedCodesRef.current.delete(e.code);
+      syncInput();
     };
 
     const handleBlur = () => {
-      const inp = inputRef.current;
-      inp.left = false;
-      inp.right = false;
-      inp.up = false;
-      inp.down = false;
-      inp.jumpHeld = false;
-      inp.sprayHeld = false;
+      pressedCodesRef.current.clear();
+      touchHeldRef.current = { left: false, right: false, down: false, jump: false, spray: false };
+      syncInput();
+      inputRef.current.jumpPressed = false;
+      inputRef.current.sprayPressed = false;
     };
+
+    const handlePageHide = () => engine.persistProgress();
 
     window.addEventListener('keydown', handleKeyDown, { passive: false });
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pagehide', handlePageHide);
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -192,6 +195,8 @@ export function App() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pagehide', handlePageHide);
+      engine.dispose();
     };
   }, []);
 
@@ -199,18 +204,12 @@ export function App() {
 
   const setTouchKey = (key: 'left' | 'right' | 'down' | 'jump' | 'spray', pressed: boolean) => {
     const inp = inputRef.current;
-    if (key === 'left') inp.left = pressed;
-    if (key === 'right') inp.right = pressed;
-    if (key === 'down') inp.down = pressed;
-    if (key === 'jump') {
-      if (pressed && !inp.jumpHeld) inp.jumpPressed = true;
-      inp.jumpHeld = pressed;
-      inp.up = pressed;
-    }
-    if (key === 'spray') {
-      if (pressed && !inp.sprayHeld) inp.sprayPressed = true;
-      inp.sprayHeld = pressed;
-    }
+    const wasJumpHeld = inp.jumpHeld;
+    const wasSprayHeld = inp.sprayHeld;
+    touchHeldRef.current[key] = pressed;
+    syncInput();
+    if (key === 'jump' && pressed && !wasJumpHeld && inp.jumpHeld) inp.jumpPressed = true;
+    if (key === 'spray' && pressed && !wasSprayHeld && inp.sprayHeld) inp.sprayPressed = true;
   };
 
   const progressPct = hud
@@ -521,7 +520,9 @@ export function App() {
                 <div className="text-xs sm:text-sm text-emerald-100 mt-1.5">
                   {hud.waveSubtitleText}
                 </div>
-                <div className="text-[11px] text-pink-300 mt-1">+1 Garten-Herz aufgefüllt!</div>
+                {hud.waveHeartBonus && (
+                  <div className="text-[11px] text-pink-300 mt-1">+1 Garten-Herz aufgefüllt!</div>
+                )}
               </div>
             </div>
           )}

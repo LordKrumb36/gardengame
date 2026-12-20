@@ -174,7 +174,7 @@ class RetroAudio {
   }
 
   public startMusic(): void {
-    if (this.musicTimer !== null) return;
+    if (this.muted || !this.musicEnabled || this.musicTimer !== null) return;
     // Cheerful, light Stardew/SNES-inspired pentatonic garden melody (C major)
     const melody = [
       523.25, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25,

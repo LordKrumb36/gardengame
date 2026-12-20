@@ -185,14 +185,14 @@ export const POWERUP_CONFIGS: Record<PowerUpKind, PowerUpConfig> = {
     label: 'Gummistiefel-Turbo',
     shortLabel: 'TURBO-STIEFEL',
     color: '#ffae3b',
-    description: '8 Sek. Blitztempo, Super-Sprung & immun gegen Schneckenschleim!',
+    description: '8,5 Sek. Blitztempo, Super-Sprung & immun gegen Schneckenschleim!',
   },
   mega_can: {
     kind: 'mega_can',
     label: 'Mega-Brause',
     shortLabel: 'MEGA-BRAUSE',
     color: '#6bd4ff',
-    description: '8 Sek. 3-fach Wasserfächer ohne Verbrauch & Turbo-Wachstum!',
+    description: '8,5 Sek. 3-fach Wasserfächer ohne Verbrauch & Turbo-Wachstum!',
   },
 };
 
@@ -208,6 +208,7 @@ export interface AnimalConfig {
   scarePoints: number;
   favoriteVeggie: VeggieKind;
   canJumpHigh: boolean;
+  maxJumpHeight?: number;
   spikyTop?: boolean;
   flying?: boolean;
   isBoss?: boolean;
@@ -227,6 +228,7 @@ export const ANIMAL_CONFIGS: Record<AnimalKind, AnimalConfig> = {
     scarePoints: 60,
     favoriteVeggie: 'carrot',
     canJumpHigh: true,
+    maxJumpHeight: 56,
     description: 'Hoppelt flink über Hochbeete & liebt Karotten!',
   },
   snail: {
@@ -285,6 +287,7 @@ export const ANIMAL_CONFIGS: Record<AnimalKind, AnimalConfig> = {
     scarePoints: 90,
     favoriteVeggie: 'tomato',
     canJumpHigh: true,
+    maxJumpHeight: 60,
     description: 'Springt elegant bis auf die obersten Balkone!',
   },
   donkey: {

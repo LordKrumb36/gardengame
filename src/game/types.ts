@@ -225,6 +225,7 @@ export interface HudSnapshot {
   bossActive: { name: string; hp: number; maxHp: number } | null;
   waveBannerText: string;
   waveSubtitleText: string;
+  waveHeartBonus: boolean;
   stats: GameStats;
   muted: boolean;
   musicEnabled: boolean;
