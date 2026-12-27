@@ -65,6 +65,18 @@ const VEGGIE_LIST: VeggieKind[] = [
   'golden_carrot',
 ];
 
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setMatches(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<GardenGameEngine | null>(null);
@@ -105,6 +117,9 @@ export function App() {
 
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [showTouch, setShowTouch] = useState(false);
+  // compact: menus cover the whole screen; short: phone in landscape
+  const compact = useMediaQuery('(max-width: 819px), (max-height: 520px)');
+  const short = useMediaQuery('(max-height: 520px) and (orientation: landscape)');
 
   const isEmbedded = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -112,7 +127,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'ontouchstart' in window && window.innerWidth < 900) {
+    if (window.matchMedia('(pointer: coarse)').matches) {
       setShowTouch(true);
     }
   }, []);
@@ -224,6 +239,14 @@ export function App() {
     };
   }, []);
 
+  // Buttons can vanish or be covered while a finger is still down: never keep them "held"
+  const phase = hud?.phase;
+  useEffect(() => {
+    if (phase === 'playing' || phase === 'wave_clear') return;
+    touchHeldRef.current = { left: false, right: false, down: false, jump: false, spray: false };
+    syncInput();
+  }, [phase, showTouch]);
+
   const savedStats = useMemo(() => loadProgress(), [hud?.phase]);
 
   const setTouchKey = (key: 'left' | 'right' | 'down' | 'jump' | 'spray', pressed: boolean) => {
@@ -269,19 +292,27 @@ export function App() {
   return (
     <div
       className={`min-h-screen w-full flex flex-col items-center justify-center ${
-        isEmbedded
+        isEmbedded || short
           ? 'p-1.5 bg-[#1b2b1e]'
           : 'p-3 sm:p-5 bg-gradient-to-b from-[#162619] via-[#1f3422] to-[#132015]'
       }`}
     >
-      <div className="w-full max-w-[980px] flex flex-col gap-2.5">
+      <div className={`w-full max-w-[980px] flex flex-col ${short ? 'gap-1.5' : 'gap-2.5'}`}>
         {/* Top Retro HUD Bar */}
-        <header className="pixel-panel px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <header
+          className={`pixel-panel flex items-center justify-between gap-2 text-xs ${
+            short ? 'px-2 py-0' : 'px-3 py-2 flex-wrap'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-1.5">
               <SpritePreview sprite={hudSprite} scale={isAnimalRole ? 1.8 : 2} />
               <div>
-                <h1 className="font-pixel text-[11px] sm:text-xs text-[#ffe270] tracking-wide leading-tight">
+                <h1
+                  className={`font-pixel text-[11px] sm:text-xs text-[#ffe270] tracking-wide leading-tight ${
+                    short && hud?.phase !== 'title' ? 'hidden' : ''
+                  }`}
+                >
                   GARTEN-HOPS!
                 </h1>
                 {hud && hud.phase !== 'title' && (
@@ -306,7 +337,7 @@ export function App() {
               </div>
             </div>
 
-            {hud && hud.phase !== 'title' && (
+            {hud && hud.phase !== 'title' && !short && (
               <div className="hidden sm:flex flex-col gap-0.5 min-w-[100px]">
                 <div className="w-full h-3 bg-[#121f14] border-2 border-[#0c140d] p-0.5">
                   <div
@@ -482,7 +513,10 @@ export function App() {
         </header>
 
         {/* Main Pixel Canvas Stage */}
-        <div className="relative w-full aspect-video pixel-panel overflow-hidden bg-[#5ba7e8] select-none">
+        <div
+          className="relative w-full mx-auto aspect-video pixel-panel overflow-hidden bg-[#5ba7e8] select-none"
+          style={short ? { maxWidth: 'calc((100dvh - 68px) * 16 / 9)' } : undefined}
+        >
           <canvas
             ref={canvasRef}
             width={GAME_WIDTH}
@@ -518,8 +552,12 @@ export function App() {
           {/* TITLE OVERLAY                                                   */}
           {/* =============================================================== */}
           {hud?.phase === 'title' && (
-            <div className="absolute inset-0 bg-[#122014]/65 backdrop-blur-[1px] flex flex-col items-center justify-center p-2 sm:p-4 text-center overflow-y-auto">
-              <div className="pixel-panel max-w-[740px] w-full p-3 sm:p-4 flex flex-col items-center gap-2.5 bg-[#203323]/95">
+            <div
+              className={`${
+                compact ? 'fixed z-50 bg-[#122014]/90' : 'absolute bg-[#122014]/65 backdrop-blur-[1px]'
+              } inset-0 flex p-2 sm:p-4 text-center overflow-y-auto`}
+            >
+              <div className="m-auto pixel-panel max-w-[740px] w-full p-3 sm:p-4 flex flex-col items-center gap-2.5 bg-[#203323]/95">
                 <div className="flex items-center gap-3">
                   <SpritePreview sprite="player_idle_0" scale={1.8} />
                   <div>
@@ -745,8 +783,10 @@ export function App() {
           {/* PAUSE OVERLAY                                                   */}
           {/* =============================================================== */}
           {hud?.phase === 'paused' && (
-            <div className="absolute inset-0 bg-[#101c12]/70 flex items-center justify-center p-4">
-              <div className="pixel-panel p-5 max-w-xs w-full text-center flex flex-col gap-3">
+            <div
+              className={`${compact ? 'fixed z-50' : 'absolute'} inset-0 bg-[#101c12]/70 flex p-4 overflow-y-auto`}
+            >
+              <div className="m-auto pixel-panel p-5 max-w-xs w-full text-center flex flex-col gap-3">
                 <h2 className="font-pixel text-sm text-[#ffe270]">GARTEN-PAUSE</h2>
                 <button
                   type="button"
@@ -777,8 +817,10 @@ export function App() {
           {/* GAME OVER / ERNTEBERICHT OVERLAY                                */}
           {/* =============================================================== */}
           {hud?.phase === 'gameover' && (
-            <div className="absolute inset-0 bg-[#101b12]/80 flex items-center justify-center p-2.5 overflow-y-auto">
-              <div className="pixel-panel max-w-[640px] w-full p-3.5 sm:p-4 flex flex-col gap-2.5 bg-[#203323]/98">
+            <div
+              className={`${compact ? 'fixed z-50' : 'absolute'} inset-0 bg-[#101b12]/80 flex p-2.5 overflow-y-auto`}
+            >
+              <div className="m-auto pixel-panel max-w-[640px] w-full p-3.5 sm:p-4 flex flex-col gap-2.5 bg-[#203323]/98">
                 <div className="text-center">
                   <div className="font-pixel text-sm sm:text-base text-[#ff8da1]">
                     {hud.role === 'animal' ? 'NASS GEWORDEN!' : 'DIE TIERE SIND SATT!'}
@@ -865,9 +907,16 @@ export function App() {
         </div>
 
         {/* Optional On-Screen Touch Controls */}
-        {showTouch && hud && hud.phase === 'playing' && (
-          <div className="pixel-panel p-2.5 flex items-center justify-between gap-3 select-none">
-            <div className="flex items-center gap-1.5">
+        {showTouch && hud && hud.phase !== 'title' && hud.phase !== 'gameover' && (
+          <div
+            onContextMenu={(e) => e.preventDefault()}
+            className={
+              short
+                ? 'fixed inset-x-1.5 bottom-2 z-40 flex items-end justify-between select-none touch-none pointer-events-none [&_button]:pointer-events-auto [&_button]:opacity-85'
+                : 'pixel-panel p-2.5 flex items-center justify-between gap-3 select-none touch-none'
+            }
+          >
+            <div className={`shrink-0 flex items-center gap-1.5 ${short ? 'w-[102px] flex-wrap-reverse' : ''}`}>
               <button
                 type="button"
                 onPointerDown={() => setTouchKey('left', true)}
@@ -882,7 +931,7 @@ export function App() {
                 onPointerDown={() => setTouchKey('down', true)}
                 onPointerUp={() => setTouchKey('down', false)}
                 onPointerLeave={() => setTouchKey('down', false)}
-                className="pixel-btn bg-[#344d38] text-white w-12 h-12 flex items-center justify-center"
+                className={`${short ? 'order-last ' : ''}pixel-btn bg-[#344d38] text-white w-12 h-12 flex items-center justify-center`}
               >
                 <ArrowDown className="w-6 h-6" />
               </button>
@@ -896,12 +945,12 @@ export function App() {
                 <ArrowRight className="w-6 h-6" />
               </button>
             </div>
-            <div className="flex items-center gap-2">
-              {hud.canSwitchAnimal && (
+            <div className={`flex gap-2 ${short ? 'flex-col items-stretch' : 'min-w-0 flex-wrap items-center justify-end'}`}>
+              {hud.canSwitchAnimal && !short && (
                 <button
                   type="button"
                   onClick={() => engineRef.current?.switchAnimal()}
-                  className="pixel-btn bg-[#36543b] text-[#ffe270] px-3 h-12 flex items-center gap-1 font-pixel text-[9px]"
+                  className="pixel-btn bg-[#36543b] text-[#ffe270] px-3 h-12 hidden sm:flex items-center gap-1 font-pixel text-[9px]"
                 >
                   <RefreshCw className="w-4 h-4" />
                   {nextAnimalCfg.title.toUpperCase()}
@@ -945,7 +994,7 @@ export function App() {
         )}
 
         {/* Cozy Footer Tips (hidden in ?embed=1 mode) */}
-        {!isEmbedded && (
+        {!isEmbedded && !short && (
           <footer className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-emerald-200/75">
             <div>
               Tipp: Igel Pieksi lieber mit der Gießkanne spritzen! Vogelscheuchen verjagen auch

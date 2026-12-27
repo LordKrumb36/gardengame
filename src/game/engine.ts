@@ -47,6 +47,10 @@ const PLAYER_SLIME_SPEED = 84;
 const PLAYER_JUMP_VY = -318;
 const PLAYER_BOOST_JUMP_VY = -348;
 const MAX_HEARTS = 5;
+// Share of the veggie cap reserved for the ground, where most animals can reach it
+const GROUND_VEGGIE_SHARE = 0.25;
+// Energy a drained held ability must recharge to before it can be used again
+const ABILITY_RECHARGE_MIN = 25;
 
 function createEmptyStats(): GameStats {
   return {
@@ -121,6 +125,7 @@ function createInitialPlayer(
     blinkTimer: 2.4,
     isShellProtected: false,
     isBurrowing: false,
+    abilityExhausted: false,
     armorHits: maxArmor,
     maxArmorHits: maxArmor,
     armorRegenTimer: 0,
@@ -793,7 +798,17 @@ export class GardenGameEngine {
   }
 
   private spawnRandomVeggie(startNearlyRipe: boolean): void {
-    const spawnPlatforms = PLATFORMS.filter((p) => p.canSpawnVeggie);
+    let spawnPlatforms = PLATFORMS.filter((p) => p.canSpawnVeggie);
+    if (this.role === 'gardener') {
+      // Keep part of the crop on the ground so snail, hedgehog, donkey & boss have targets
+      const maxVeggies = getWaveConfig(this.wave).maxVeggies;
+      const reserved = Math.round(maxVeggies * GROUND_VEGGIE_SHARE);
+      const onGround = this.veggies.filter((v) => v.platformId === 'ground').length;
+      const above = this.veggies.length - onGround;
+      if (onGround < reserved && (above >= maxVeggies - reserved || Math.random() < 0.5)) {
+        spawnPlatforms = spawnPlatforms.filter((p) => p.id === 'ground');
+      }
+    }
     for (let attempt = 0; attempt < 14; attempt++) {
       const plat = spawnPlatforms[Math.floor(Math.random() * spawnPlatforms.length)];
       let minX = plat.x + 14;
@@ -927,14 +942,16 @@ export class GardenGameEngine {
     }
 
     const spawnX = fromLeft ? -cfg.w + 2 : GAME_WIDTH - 2;
+    // Upper platforms start a bit inside the screen: hop in so the animal lands on them
+    const hopsIn = spawnY < GROUND_Y - cfg.h;
     this.animals.push({
       id: this.nextId++,
       kind,
       name: cfg.name,
       x: spawnX,
       y: spawnY,
-      vx: facing * cfg.speed,
-      vy: 0,
+      vx: facing * (hopsIn ? 82 : cfg.speed),
+      vy: hopsIn ? -175 : 0,
       w: cfg.w,
       h: cfg.h,
       facing,
@@ -986,12 +1003,14 @@ export class GardenGameEngine {
     const isMole = p.animalKind === 'mole';
     const isBoar = p.animalKind === 'boar';
 
+    if (p.water >= ABILITY_RECHARGE_MIN) p.abilityExhausted = false;
+
     // Held abilities: Snail shell / Hedgehog curl / Mole burrow!
     if (
       !celebrateOnly &&
       (aCfg.abilityKind === 'shield' || aCfg.abilityKind === 'burrow') &&
       input.sprayHeld &&
-      p.water >= 5
+      !p.abilityExhausted
     ) {
       if (aCfg.abilityKind === 'shield') {
         if (!p.isShellProtected) {
@@ -1009,6 +1028,7 @@ export class GardenGameEngine {
       }
       p.water = Math.max(0, p.water - aCfg.abilityCost * dt);
       if (p.water <= 0.5) {
+        p.abilityExhausted = true;
         p.isShellProtected = false;
         p.isBurrowing = false;
       }
@@ -2054,6 +2074,7 @@ export class GardenGameEngine {
       const a = this.animals[i];
       const cfg = ANIMAL_CONFIGS[a.kind];
       a.animTimer += dt;
+      a.dropThroughTimer = Math.max(0, (a.dropThroughTimer ?? 0) - dt);
       if (a.emoteTimer > 0) {
         a.emoteTimer -= dt;
         if (a.emoteTimer <= 0) a.emote = '';
@@ -2161,7 +2182,16 @@ export class GardenGameEngine {
             const dir = dx >= 0 ? 1 : -1;
             a.facing = dir as 1 | -1;
 
-            if (a.kind === 'rabbit') {
+            if (a.dropThroughTimer > 0) {
+              a.vx = 0;
+            } else if (a.onGround && dy >= 12 && Math.abs(dx) < 11) {
+              // Veggie is right below: drop through the one-way platform
+              a.dropThroughTimer = 0.22;
+              a.onGround = false;
+              a.y += 2;
+              a.vx = 0;
+              a.vy = 55;
+            } else if (a.kind === 'rabbit') {
               a.hopCooldown -= dt;
               if (a.onGround && a.hopCooldown <= 0) {
                 a.vy = dy < -20 ? -295 : -175;
@@ -2234,6 +2264,7 @@ export class GardenGameEngine {
       a.onGround = false;
       for (const plat of PLATFORMS) {
         if (a.x + a.w <= plat.x + 2 || a.x >= plat.x + plat.w - 2) continue;
+        if (plat.oneWay && a.dropThroughTimer > 0) continue;
         if (a.vy >= 0 && prevBottom <= plat.y + 5 && a.y + a.h >= plat.y) {
           a.y = plat.y - a.h;
           a.vy = 0;

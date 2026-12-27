@@ -87,6 +87,7 @@ export interface Player {
   blinkTimer: number;
   isShellProtected: boolean;
   isBurrowing: boolean;
+  abilityExhausted: boolean; // held ability ran dry, needs to recharge first
   armorHits: number;
   maxArmorHits: number;
   armorRegenTimer: number;
@@ -172,6 +173,7 @@ export interface Animal {
   stateTimer: number;
   animTimer: number;
   hopCooldown: number;
+  dropThroughTimer?: number;
   targetVeggieId: number | null;
   scareHitsNeeded: number;
   scareHitsTaken: number;

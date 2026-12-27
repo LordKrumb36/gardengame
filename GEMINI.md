@@ -45,6 +45,12 @@ npm run preview   # Produktions-Build lokal testen
 - **`Q` / `Tab`**: Im **Tier-Modus** zwischen allen 8 Tieren wechseln
 - **`P` / `Esc`**: Pause (`Enter` startet auf Titel-/Game-Over-Screen)
 
+### Touch & Handy-Layout (`App.tsx`)
+- Touch-Tasten erscheinen automatisch bei Touch-Geräten (`pointer: coarse`) und sind sonst über den Footer einblendbar.
+- **`compact`** (Breite bis 819 px oder Höhe bis 520 px): Titel, Pause und Erntebericht füllen den ganzen Bildschirm und sind scrollbar.
+- **`short`** (Querformat, Höhe bis 520 px): kompakte Kopfzeile, Spielfeld an die Höhe angepasst, Touch-Tasten links und rechts unten, kein Footer.
+- Gehaltene Touch-Tasten werden bei Pause, Titel und Game Over zurückgesetzt.
+
 ### Spielbare Tiere & Spezialfähigkeiten (`E` / `F` / `Shift`)
 - **Hase (`Hoppel`):** **Turbo-Hopser-Dash** (flinkes Ausweichen), liebt Karotten (+50% & schneller)
 - **Schnecke (`Schleimi`):** **Häuschen-Schutz** (halten: blockt Wasser & lässt Gärtner abprallen) + verlangsamende Schleimspur, liebt Salat
@@ -54,6 +60,8 @@ npm run preview   # Produktions-Build lokal testen
 - **Esel (`Brummi`):** **1x Sturkopf-Panzer** (regeneriert sich) + **I-Ah-Schockwelle** (schubst & betäubt Gärtner), liebt Kürbisse
 - **Maulwurf (`Buddel`):** **Abtauchen / Tunnel-Modus** (halten: immun & flink unter der Erde), liebt Radieschen
 - **Wildschwein (`Boss Willi`):** **1x Panzer** + **Staub-Sprint** (wasserimmun, rammt Gärtner für +120 Pkt!), liebt Kürbisse
+
+**Halte-Fähigkeiten** (Schnecke, Igel, Maulwurf): Ist die Energie leer, endet der Schutz und ist erst ab 25 Energie wieder nutzbar (`ABILITY_RECHARGE_MIN`, `abilityExhausted`).
 
 ### Gemüse (6 Sorten)
 - **Radieschen** (80 Pkt), **Karotte** (100 Pkt), **Salatkopf** (120 Pkt), **Tomate** (150 Pkt), **Kürbis** (200 Pkt, zäh beim Knabbern)
@@ -68,6 +76,11 @@ npm run preview   # Produktions-Build lokal testen
 6. **Esel (`Brummi`)** – Stur, braucht 2 Spritzer oder 1 Kopf-Boop (ab Tag 3)
 7. **Maulwurf (`Buddel`)** – Kündigt sich per wackelndem Erdhügel direkt neben Beeten an (ab Tag 4)
 8. **Wildschwein-Boss (`Boss Willi`)** – Erscheint an Tag 3, 5, 7 … mit eigener Boss-Leiste, Staub-Sprint-Attacken, braucht mehrere Treffer und droppt beim Verscheuchen garantiert ein Power-up (+400 Bonus)
+
+### Spawn- & Bewegungsregeln (Gärtner-Rolle)
+- **Boden-Gemüse:** `GROUND_VEGGIE_SHARE` (`engine.ts`, 25 %) reserviert einen Teil der Gemüseplätze für den Boden, weil Schnecke, Igel, Esel und Boss Willi nicht hochspringen können. Höherer Wert = mehr Ziele für Bodentiere. Gilt nicht, wenn man selbst ein Tier spielt.
+- **Erhöhte Starts:** Schnecke und Igel (Hochbeet) sowie Reh (Rankgitter) hüpfen teils vom Bildrand direkt auf ihre Plattform.
+- **Durchfallen:** Liegt das Ziel direkt unter einem Tier, lässt es sich durch die Einweg-Plattform fallen (`dropThroughTimer`).
 
 ### Power-ups (3 Arten)
 - **Vogelscheuche (`scarecrow`)** – Steht 9,5 Sek. auf der Plattform, verscheucht Tiere im Umkreis & hält Krähen fern
