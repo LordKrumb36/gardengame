@@ -16,10 +16,25 @@ import {
   ArrowDown,
   Shield,
   Zap,
+  RefreshCw,
 } from 'lucide-react';
 import { GAME_HEIGHT, GAME_WIDTH, GardenGameEngine } from './game/engine';
-import { ANIMAL_CONFIGS, POWERUP_CONFIGS, VEGGIE_CONFIGS } from './game/level';
-import { AnimalKind, HudSnapshot, InputState, PowerUpKind, VeggieKind } from './game/types';
+import {
+  ANIMAL_CONFIGS,
+  PLAYABLE_ANIMAL_CONFIGS,
+  PLAYABLE_ANIMAL_ORDER,
+  POWERUP_CONFIGS,
+  VEGGIE_CONFIGS,
+} from './game/level';
+import {
+  AnimalKind,
+  GameMode,
+  HudSnapshot,
+  InputState,
+  PlayableAnimalKind,
+  PowerUpKind,
+  VeggieKind,
+} from './game/types';
 import { SpriteKey } from './game/sprites';
 import { SpritePreview } from './components/SpritePreview';
 import { loadProgress } from './game/storage';
@@ -62,6 +77,7 @@ export function App() {
     jumpHeld: false,
     sprayPressed: false,
     sprayHeld: false,
+    switchPressed: false,
   });
   const pressedCodesRef = useRef<Set<string>>(new Set());
   const touchHeldRef = useRef({
@@ -114,13 +130,19 @@ export function App() {
         code === 'ArrowRight' ||
         code === 'ArrowUp' ||
         code === 'ArrowDown' ||
-        code === 'Space'
+        code === 'Space' ||
+        code === 'Tab'
       ) {
         e.preventDefault();
       }
 
       if (code === 'KeyP' || code === 'Escape') {
         if (!e.repeat) engine.togglePause();
+        return;
+      }
+
+      if ((code === 'KeyQ' || code === 'Tab') && !e.repeat) {
+        inputRef.current.switchPressed = true;
         return;
       }
 
@@ -158,6 +180,7 @@ export function App() {
       syncInput();
       inputRef.current.jumpPressed = false;
       inputRef.current.sprayPressed = false;
+      inputRef.current.switchPressed = false;
     };
 
     const handlePageHide = () => engine.persistProgress();
@@ -177,6 +200,7 @@ export function App() {
       engine.update(dt, inputRef.current);
       inputRef.current.jumpPressed = false;
       inputRef.current.sprayPressed = false;
+      inputRef.current.switchPressed = false;
 
       const canvas = canvasRef.current;
       if (canvas) {
@@ -217,6 +241,31 @@ export function App() {
     : 0;
   const waterPct = hud ? Math.round((hud.water / hud.maxWater) * 100) : 100;
 
+  const isAnimalRole = hud?.role === 'animal';
+  const currentAnimalCfg = hud ? PLAYABLE_ANIMAL_CONFIGS[hud.playableAnimal] : PLAYABLE_ANIMAL_CONFIGS.rabbit;
+  const nextAnimalKind: PlayableAnimalKind = hud
+    ? PLAYABLE_ANIMAL_ORDER[
+        (PLAYABLE_ANIMAL_ORDER.indexOf(hud.playableAnimal) + 1) % PLAYABLE_ANIMAL_ORDER.length
+      ]
+    : 'snail';
+  const nextAnimalCfg = PLAYABLE_ANIMAL_CONFIGS[nextAnimalKind];
+  const hudSprite: SpriteKey = isAnimalRole ? currentAnimalCfg.sprite : 'carrot';
+  const energyLabel = isAnimalRole
+    ? `${currentAnimalCfg.abilityName}: ${currentAnimalCfg.tip}`
+    : 'Gießkanne (E / F / Shift)';
+  const selectedMode: GameMode = hud?.mode ?? 'alternating';
+  const selectedAnimal: PlayableAnimalKind = hud?.selectedStartAnimal ?? 'rabbit';
+  const selectedAnimalCfg = PLAYABLE_ANIMAL_CONFIGS[selectedAnimal];
+  const combinedVeggies = hud
+    ? VEGGIE_LIST.reduce((acc, k) => {
+        acc[k] = (hud.stats.harvestedByKind[k] ?? 0) + (hud.stats.munchedByPlayerByKind[k] ?? 0);
+        return acc;
+      }, {} as Record<VeggieKind, number>)
+    : null;
+  const totalVeggieCount = hud
+    ? hud.stats.harvestedTotal + hud.stats.munchedByPlayerTotal
+    : 0;
+
   return (
     <div
       className={`min-h-screen w-full flex flex-col items-center justify-center ${
@@ -230,24 +279,40 @@ export function App() {
         <header className="pixel-panel px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-1.5">
-              <SpritePreview sprite="carrot" scale={2} />
+              <SpritePreview sprite={hudSprite} scale={isAnimalRole ? 1.8 : 2} />
               <div>
                 <h1 className="font-pixel text-[11px] sm:text-xs text-[#ffe270] tracking-wide leading-tight">
                   GARTEN-HOPS!
                 </h1>
                 {hud && hud.phase !== 'title' && (
-                  <div className="text-[10px] text-emerald-300 leading-tight mt-0.5">
-                    TAG {hud.wave} &middot; ERNTE {hud.waveHarvested}/{hud.waveTarget}
+                  <div className="text-[10px] text-emerald-300 leading-tight mt-0.5 flex items-center gap-1.5">
+                    <span>
+                      TAG {hud.wave} &middot; {isAnimalRole ? 'MAMPF' : 'ERNTE'}{' '}
+                      {hud.waveHarvested}/{hud.waveTarget}
+                    </span>
+                    {hud.mode === 'alternating' && (
+                      <span
+                        className={`px-1 py-0 text-[8px] font-pixel ${
+                          isAnimalRole
+                            ? 'bg-amber-400 text-[#261b18]'
+                            : 'bg-emerald-500 text-[#112111]'
+                        }`}
+                      >
+                        {isAnimalRole ? currentAnimalCfg.name.toUpperCase() : 'GÄRTNER'}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
             </div>
 
             {hud && hud.phase !== 'title' && (
-              <div className="hidden sm:flex flex-col gap-0.5 min-w-[112px]">
+              <div className="hidden sm:flex flex-col gap-0.5 min-w-[100px]">
                 <div className="w-full h-3 bg-[#121f14] border-2 border-[#0c140d] p-0.5">
                   <div
-                    className="h-full bg-[#6cd952] transition-all duration-150"
+                    className={`h-full transition-all duration-150 ${
+                      isAnimalRole ? 'bg-[#ffe270]' : 'bg-[#6cd952]'
+                    }`}
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -255,10 +320,13 @@ export function App() {
             )}
           </div>
 
-          {/* Hearts, Watering Can & Active Power-up Timers */}
+          {/* Hearts, Watering Can / Ability Energy & Active Power-up Timers */}
           {hud && hud.phase !== 'title' && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="flex items-center gap-0.5" title="Verbleibende Garten-Herzen">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="flex items-center gap-0.5"
+                title={isAnimalRole ? 'Tier-Herzen' : 'Verbleibende Garten-Herzen'}
+              >
                 {Array.from({ length: hud.maxHearts }).map((_, idx) => (
                   <Heart
                     key={idx}
@@ -271,17 +339,64 @@ export function App() {
                 ))}
               </div>
 
-              <div className="flex items-center gap-1.5" title="Gießkanne (E / F / Shift)">
-                <Droplets className="w-4 h-4 text-[#6bd4ff]" />
+              <div className="flex items-center gap-1.5" title={energyLabel}>
+                {isAnimalRole ? (
+                  currentAnimalCfg.abilityKind === 'shield' ||
+                  currentAnimalCfg.abilityKind === 'burrow' ? (
+                    <Shield
+                      className="w-4 h-4"
+                      style={{ color: hud.abilityActive ? '#fff5b8' : currentAnimalCfg.abilityColor }}
+                    />
+                  ) : (
+                    <Zap
+                      className="w-4 h-4"
+                      style={{ color: hud.abilityActive ? '#fff5b8' : currentAnimalCfg.abilityColor }}
+                    />
+                  )
+                ) : (
+                  <Droplets className="w-4 h-4 text-[#6bd4ff]" />
+                )}
                 <div className="w-16 sm:w-20 h-3 bg-[#121f14] border-2 border-[#0c140d] p-0.5">
                   <div
-                    className={`h-full transition-all duration-75 ${
-                      hud.megaCanTimer > 0 ? 'bg-[#9ef0ff]' : 'bg-[#6bd4ff]'
-                    }`}
-                    style={{ width: `${waterPct}%` }}
+                    className="h-full transition-all duration-75"
+                    style={{
+                      width: `${waterPct}%`,
+                      backgroundColor: isAnimalRole
+                        ? hud.abilityActive
+                          ? '#fff5b8'
+                          : currentAnimalCfg.abilityColor
+                        : hud.megaCanTimer > 0
+                          ? '#9ef0ff'
+                          : '#6bd4ff',
+                    }}
                   />
                 </div>
               </div>
+
+              {isAnimalRole && hud.maxArmorHits > 0 && (
+                <span
+                  title="Sturkopf-Panzer (fängt 1 Treffer ab!)"
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 font-pixel text-[8px] border border-[#121f14] ${
+                    hud.armorHits > 0
+                      ? 'bg-[#ffbe76] text-[#261b18]'
+                      : 'bg-[#2c3f2f] text-emerald-200/50'
+                  }`}
+                >
+                  <Shield className="w-2.5 h-2.5" /> {hud.armorHits}/{hud.maxArmorHits}
+                </span>
+              )}
+
+              {hud.canSwitchAnimal && hud.phase === 'playing' && (
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.switchAnimal()}
+                  title={`Tier wechseln (Q / Tab) → ${nextAnimalCfg.title} ${nextAnimalCfg.name}`}
+                  className="pixel-btn px-2 py-0.5 bg-[#36543b] hover:bg-[#426648] text-[#ffe270] font-pixel text-[8px] flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-2.5 h-2.5" />
+                  Q: {nextAnimalCfg.title.toUpperCase()}
+                </button>
+              )}
 
               {hud.speedBoostTimer > 0 && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#ffae3b] text-[#261b18] font-pixel text-[8px]">
@@ -418,26 +533,41 @@ export function App() {
                   <SpritePreview sprite="golden_carrot" scale={1.8} />
                 </div>
 
-                {/* All 8 Adorable Pixel Animals */}
+                {/* All 8 Adorable Pixel Animals (clickable in TIER-MODUS!) */}
                 <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 w-full">
                   {ANIMAL_SHOWCASE.map(({ kind, sprite }) => {
                     const cfg = ANIMAL_CONFIGS[kind];
+                    const pCfg = PLAYABLE_ANIMAL_CONFIGS[kind];
+                    const isPicked = selectedMode === 'animal' && selectedAnimal === kind;
+                    const clickable = selectedMode === 'animal';
                     return (
-                      <div
+                      <button
                         key={kind}
-                        className={`border-2 p-1.5 flex flex-col items-center gap-0.5 ${
-                          cfg.isBoss
-                            ? 'bg-[#2e1c18] border-[#ff9f43]'
-                            : 'bg-[#162519] border-[#0e1910]'
+                        type="button"
+                        onClick={() => {
+                          if (clickable) engineRef.current?.setSelectedStartAnimal(kind);
+                        }}
+                        className={`border-2 p-1.5 flex flex-col items-center gap-0.5 transition-transform ${
+                          clickable ? 'cursor-pointer hover:brightness-110' : 'cursor-default'
+                        } ${
+                          isPicked
+                            ? 'bg-[#355a34] border-[#ffe270] scale-[1.03]'
+                            : cfg.isBoss
+                              ? 'bg-[#2e1c18] border-[#ff9f43]'
+                              : 'bg-[#162519] border-[#0e1910]'
                         }`}
-                        title={cfg.description}
+                        title={clickable ? `${pCfg.name}: ${pCfg.tip}` : cfg.description}
                       >
                         <div className="h-8 flex items-end justify-center">
                           <SpritePreview sprite={sprite} scale={cfg.isBoss ? 1.25 : 1.5} />
                         </div>
                         <div
                           className={`font-pixel text-[7px] truncate max-w-full ${
-                            cfg.isBoss ? 'text-[#ffbe76]' : 'text-[#ffe270]'
+                            isPicked
+                              ? 'text-white'
+                              : cfg.isBoss
+                                ? 'text-[#ffbe76]'
+                                : 'text-[#ffe270]'
                           }`}
                         >
                           {cfg.isBoss ? 'BOSS' : cfg.title}
@@ -445,10 +575,23 @@ export function App() {
                         <div className="text-[9px] text-emerald-200/80 leading-tight truncate max-w-full">
                           {cfg.name}
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
+
+                {selectedMode === 'animal' && (
+                  <div className="w-full bg-[#1a2e1d] border-2 border-[#ffe270]/70 px-2.5 py-1 flex flex-wrap items-center justify-center gap-2 text-[10px]">
+                    <SpritePreview sprite={selectedAnimalCfg.sprite} scale={1.3} />
+                    <strong className="font-pixel text-[8px]" style={{ color: selectedAnimalCfg.abilityColor }}>
+                      {selectedAnimalCfg.title.toUpperCase()} {selectedAnimalCfg.name.toUpperCase()}:
+                    </strong>
+                    <span className="text-emerald-100">{selectedAnimalCfg.tip}</span>
+                    <span className="text-amber-300/90 text-[9px]">
+                      (oben anklicken oder im Spiel <strong>Q</strong>!)
+                    </span>
+                  </div>
+                )}
 
                 {/* Power-Ups Row */}
                 <div className="grid grid-cols-3 gap-1.5 w-full">
@@ -473,17 +616,83 @@ export function App() {
                   })}
                 </div>
 
+                {/* Mode Selection */}
+                <div className="w-full bg-[#162519] border-2 border-[#0e1910] p-2 flex flex-col gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        {
+                          mode: 'gardener' as GameMode,
+                          title: 'GÄRTNER',
+                          desc: 'Ernten & verscheuchen',
+                          sprite: 'player_idle_0' as SpriteKey,
+                        },
+                        {
+                          mode: 'alternating' as GameMode,
+                          title: 'ABWECHSELND',
+                          desc: 'Gärtner ↔ alle 8 Tiere',
+                          sprite: 'carrot' as SpriteKey,
+                        },
+                        {
+                          mode: 'animal' as GameMode,
+                          title: 'TIER-MODUS',
+                          desc: 'Alle 8 Tiere spielbar',
+                          sprite: selectedAnimalCfg.sprite,
+                        },
+                      ]
+                    ).map((opt) => {
+                      const active = selectedMode === opt.mode;
+                      return (
+                        <button
+                          key={opt.mode}
+                          type="button"
+                          onClick={() => engineRef.current?.setMode(opt.mode)}
+                          className={`pixel-btn px-2 py-1.5 flex items-center justify-center gap-1.5 cursor-pointer text-left ${
+                            active
+                              ? 'bg-[#ffe270] text-[#1f1612]'
+                              : 'bg-[#223826] text-emerald-100 hover:bg-[#2a452f]'
+                          }`}
+                        >
+                          <SpritePreview sprite={opt.sprite} scale={1.3} />
+                          <div className="min-w-0">
+                            <div className="font-pixel text-[7px] sm:text-[8px] truncate">
+                              {opt.title}
+                            </div>
+                            <div
+                              className={`text-[9px] leading-tight truncate hidden sm:block ${
+                                active ? 'text-[#3d2b20]' : 'text-emerald-200/75'
+                              }`}
+                            >
+                              {opt.desc}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Controls Hint */}
                 <div className="w-full bg-[#162519] border-2 border-[#0e1910] px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-0.5 text-[10px] text-emerald-100">
                   <span>
                     <strong className="text-[#ffe270]">A / D / Pfeile</strong> Laufen
                   </span>
                   <span>
-                    <strong className="text-[#ffe270]">W / Leertaste</strong> Hüpfen &amp; Boopen
+                    <strong className="text-[#ffe270]">W / Leertaste</strong> Hüpfen
                   </span>
                   <span>
-                    <strong className="text-[#6bd4ff]">E / F / Shift</strong> Gießkanne (super gegen Igel!)
+                    <strong className="text-[#6bd4ff]">E / F / Shift</strong>{' '}
+                    {selectedMode === 'gardener'
+                      ? 'Gießkanne'
+                      : selectedMode === 'animal'
+                        ? selectedAnimalCfg.abilityName
+                        : 'Gießen / Spezialfähigkeit'}
                   </span>
+                  {selectedMode === 'animal' && (
+                    <span>
+                      <strong className="text-[#ffe270]">Q / Tab</strong> Tier wechseln
+                    </span>
+                  )}
                   <span>
                     <strong className="text-emerald-300">S / ↓</strong> Runterfallen
                   </span>
@@ -495,7 +704,12 @@ export function App() {
                     onClick={() => engineRef.current?.startNewGame()}
                     className="pixel-btn bg-[#52b846] hover:bg-[#5ec951] text-[#112111] font-pixel text-xs sm:text-sm px-6 py-2.5 flex items-center gap-2 cursor-pointer"
                   >
-                    <Play className="w-4 h-4 fill-current" /> ERNTE STARTEN!
+                    <Play className="w-4 h-4 fill-current" />{' '}
+                    {selectedMode === 'animal'
+                      ? 'MAMPF STARTEN!'
+                      : selectedMode === 'alternating'
+                        ? 'LOS GEHT\'S!'
+                        : 'ERNTE STARTEN!'}
                   </button>
                   {savedStats.totalHarvested > 0 && (
                     <div className="text-[10px] text-emerald-200/80 px-1">
@@ -567,7 +781,7 @@ export function App() {
               <div className="pixel-panel max-w-[640px] w-full p-3.5 sm:p-4 flex flex-col gap-2.5 bg-[#203323]/98">
                 <div className="text-center">
                   <div className="font-pixel text-sm sm:text-base text-[#ff8da1]">
-                    DIE TIERE SIND SATT!
+                    {hud.role === 'animal' ? 'NASS GEWORDEN!' : 'DIE TIERE SIND SATT!'}
                   </div>
                   <p className="text-xs text-emerald-200 mt-1">
                     Du hast bis <strong className="text-[#ffe270]">Tag {hud.wave}</strong> durchgehalten und{' '}
@@ -581,10 +795,14 @@ export function App() {
                   </p>
                 </div>
 
-                {/* Harvested Veggies Breakdown */}
+                {/* Harvested & Munched Veggies Breakdown */}
                 <div className="bg-[#152418] border-2 border-[#0e1910] p-2">
                   <div className="font-pixel text-[8px] text-emerald-300 mb-1.5">
-                    DEIN ERNTEKORB ({hud.stats.harvestedTotal} GEMÜSE)
+                    {hud.stats.munchedByPlayerTotal > 0 && hud.stats.harvestedTotal > 0
+                      ? `GEERNTET (${hud.stats.harvestedTotal}) & GEMAMPFT (${hud.stats.munchedByPlayerTotal}) = ${totalVeggieCount} GEMÜSE`
+                      : hud.stats.munchedByPlayerTotal > 0
+                        ? `DEINE MAMPF-BEUTE (${hud.stats.munchedByPlayerTotal} GEMÜSE)`
+                        : `DEIN ERNTEKORB (${hud.stats.harvestedTotal} GEMÜSE)`}
                   </div>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                     {VEGGIE_LIST.map((kind) => (
@@ -594,7 +812,7 @@ export function App() {
                       >
                         <SpritePreview sprite={kind} scale={1.5} />
                         <span className="font-pixel text-[9px] text-white">
-                          {hud.stats.harvestedByKind[kind]}
+                          {combinedVeggies ? combinedVeggies[kind] : 0}
                         </span>
                         <span className="text-[9px] text-emerald-200/75 truncate max-w-full">
                           {VEGGIE_CONFIGS[kind].label}
@@ -679,6 +897,16 @@ export function App() {
               </button>
             </div>
             <div className="flex items-center gap-2">
+              {hud.canSwitchAnimal && (
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.switchAnimal()}
+                  className="pixel-btn bg-[#36543b] text-[#ffe270] px-3 h-12 flex items-center gap-1 font-pixel text-[9px]"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  {nextAnimalCfg.title.toUpperCase()}
+                </button>
+              )}
               <button
                 type="button"
                 onPointerDown={() => setTouchKey('spray', true)}
@@ -686,7 +914,22 @@ export function App() {
                 onPointerLeave={() => setTouchKey('spray', false)}
                 className="pixel-btn bg-[#3498db] text-white px-4 h-12 flex items-center gap-1.5 font-pixel text-[10px]"
               >
-                <Droplets className="w-5 h-5" /> GIESSEN
+                {isAnimalRole ? (
+                  currentAnimalCfg.abilityKind === 'shield' ||
+                  currentAnimalCfg.abilityKind === 'burrow' ? (
+                    <>
+                      <Shield className="w-5 h-5" /> {currentAnimalCfg.abilityShort}
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="w-5 h-5" /> {currentAnimalCfg.abilityShort}
+                    </>
+                  )
+                ) : (
+                  <>
+                    <Droplets className="w-5 h-5" /> GIESSEN
+                  </>
+                )}
               </button>
               <button
                 type="button"

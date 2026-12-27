@@ -4,6 +4,20 @@ export const GROUND_Y = 236;
 
 export type GamePhase = 'title' | 'playing' | 'wave_clear' | 'paused' | 'gameover';
 
+export type GameMode = 'gardener' | 'alternating' | 'animal';
+
+export type PlayableAnimalKind =
+  | 'rabbit'
+  | 'snail'
+  | 'hedgehog'
+  | 'crow'
+  | 'deer'
+  | 'donkey'
+  | 'mole'
+  | 'boar';
+
+export type PlayerRole = 'gardener' | 'animal';
+
 export type VeggieKind =
   | 'carrot'
   | 'lettuce'
@@ -60,7 +74,9 @@ export interface Player {
   dropThroughTimer: number;
   animTimer: number;
   state: 'idle' | 'run' | 'jump' | 'fall' | 'spray';
-  water: number; // 0..100
+  role: PlayerRole;
+  animalKind: PlayableAnimalKind;
+  water: number; // 0..100 (also serves as ability energy in animal role)
   maxWater: number;
   sprayCooldown: number;
   sprayAnimTimer: number;
@@ -68,6 +84,39 @@ export interface Player {
   speedBoostTimer: number;
   megaCanTimer: number;
   slimeSlowTimer: number;
+  blinkTimer: number;
+  isShellProtected: boolean;
+  isBurrowing: boolean;
+  armorHits: number;
+  maxArmorHits: number;
+  armorRegenTimer: number;
+  dashTimer: number;
+  munchTargetId: number | null;
+  munchSoundTimer: number;
+  slimeTrailTimer: number;
+  switchCooldown: number;
+}
+
+export interface AiGardener {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  facing: 1 | -1;
+  onGround: boolean;
+  animTimer: number;
+  state: 'patrol' | 'chasing' | 'telegraph' | 'spraying' | 'stunned';
+  stateTimer: number;
+  sprayCooldown: number;
+  sprayAnimTimer: number;
+  jumpCooldown: number;
+  dropThroughTimer: number;
+  slimeSlowTimer: number;
+  targetVeggieId: number | null;
+  emote: '' | '!' | 'heart' | 'anger' | 'sweat';
+  emoteTimer: number;
   blinkTimer: number;
 }
 
@@ -145,6 +194,7 @@ export interface WaterDroplet {
   maxLife: number;
   size: number;
   mega?: boolean;
+  owner?: 'player' | 'ai';
 }
 
 export interface SlimePatch {
@@ -198,6 +248,8 @@ export interface Cloud {
 export interface GameStats {
   harvestedTotal: number;
   harvestedByKind: Record<VeggieKind, number>;
+  munchedByPlayerTotal: number;
+  munchedByPlayerByKind: Record<VeggieKind, number>;
   scaredTotal: number;
   scaredByKind: Record<AnimalKind, number>;
   powerUpsCollected: number;
@@ -208,6 +260,14 @@ export interface GameStats {
 
 export interface HudSnapshot {
   phase: GamePhase;
+  mode: GameMode;
+  role: PlayerRole;
+  playableAnimal: PlayableAnimalKind;
+  selectedStartAnimal: PlayableAnimalKind;
+  canSwitchAnimal: boolean;
+  abilityActive: boolean;
+  armorHits: number;
+  maxArmorHits: number;
   score: number;
   highScore: number;
   wave: number;
@@ -240,6 +300,7 @@ export interface InputState {
   jumpHeld: boolean;
   sprayPressed: boolean;
   sprayHeld: boolean;
+  switchPressed: boolean;
 }
 
 export interface SavedProgress {

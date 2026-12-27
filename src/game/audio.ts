@@ -166,6 +166,30 @@ class RetroAudio {
     });
   }
 
+  public rabbitDash(): void {
+    this.playTone(300, 760, 0.11, 'triangle', 0.09);
+    this.playTone(540, 1020, 0.08, 'square', 0.04, 0.03);
+  }
+
+  public shellBlock(): void {
+    this.playTone(680, 420, 0.08, 'triangle', 0.1);
+    this.playTone(900, 1180, 0.07, 'square', 0.045, 0.03);
+  }
+
+  public animalHit(): void {
+    this.playTone(460, 180, 0.14, 'sawtooth', 0.075);
+    this.playTone(280, 140, 0.16, 'triangle', 0.08, 0.08);
+  }
+
+  public roleSwitch(): void {
+    this.playTone(440, 659.25, 0.08, 'square', 0.055);
+    this.playTone(587.33, 880, 0.1, 'triangle', 0.075, 0.07);
+  }
+
+  public aiAlert(): void {
+    this.playTone(740, 980, 0.07, 'square', 0.045);
+  }
+
   public gameOver(): void {
     const notes = [392, 349.23, 329.63, 261.63];
     notes.forEach((n, i) => {

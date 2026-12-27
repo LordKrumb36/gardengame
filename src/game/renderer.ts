@@ -1,5 +1,6 @@
 import {
   ActiveScarecrow,
+  AiGardener,
   Animal,
   Butterfly,
   Cloud,
@@ -28,6 +29,7 @@ export interface RenderScene {
   powerUps: PowerUpPickup[];
   veggies: Veggie[];
   animals: Animal[];
+  aiGardener: AiGardener | null;
   player: Player;
   droplets: WaterDroplet[];
   particles: Particle[];
@@ -47,6 +49,9 @@ export function renderGame(ctx: CanvasRenderingContext2D, scene: RenderScene): v
   drawVeggies(ctx, scene.veggies, scene.time);
   drawPowerUps(ctx, scene.powerUps, scene.time);
   drawAnimals(ctx, scene.animals, scene.time);
+  if (scene.aiGardener) {
+    drawAiGardener(ctx, scene.aiGardener, scene.time);
+  }
   drawPlayer(ctx, scene.player, scene.time);
   drawWaterDroplets(ctx, scene.droplets);
   drawButterflies(ctx, scene.butterflies, scene.time);
@@ -533,19 +538,170 @@ function drawAnimals(ctx: CanvasRenderingContext2D, animals: Animal[], time: num
 function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: number): void {
   const flipX = p.facing === -1;
 
+  // Blink while briefly invulnerable after getting splashed
+  if (p.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) {
+    return;
+  }
+
   // Ground shadow
   if (p.onGround) {
     ctx.fillStyle = 'rgba(20, 30, 18, 0.35)';
     ctx.fillRect(Math.round(p.x + 1), Math.round(p.y + p.h - 1), p.w - 2, 2);
   }
 
-  // Speed boost golden aura / Mega-Can cyan aura
-  if (p.speedBoostTimer > 0 && Math.floor(time * 16) % 2 === 0) {
+  // Speed boost golden aura / Mega-Can cyan aura / Dash aura
+  if (p.dashTimer > 0) {
+    ctx.fillStyle = 'rgba(255, 245, 184, 0.48)';
+    ctx.fillRect(Math.round(p.x - 3), Math.round(p.y - 2), p.w + 6, p.h + 4);
+  } else if (p.speedBoostTimer > 0 && Math.floor(time * 16) % 2 === 0) {
     ctx.fillStyle = 'rgba(255, 226, 112, 0.38)';
     ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 2), p.w + 4, p.h + 4);
   } else if (p.megaCanTimer > 0 && Math.floor(time * 14) % 2 === 0) {
     ctx.fillStyle = 'rgba(107, 212, 255, 0.35)';
     ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 2), p.w + 4, p.h + 4);
+  }
+
+  if (p.role === 'animal') {
+    let key: SpriteKey = 'rabbit_hop_0';
+    let drawYOffset = 0;
+
+    if (p.animalKind === 'rabbit') {
+      if (p.invulnTimer > 0.9) {
+        key = 'rabbit_scared';
+      } else if (p.munchTargetId !== null) {
+        key = Math.floor(p.animTimer * 10) % 2 === 0 ? 'rabbit_munch_0' : 'rabbit_munch_1';
+      } else if (!p.onGround || p.dashTimer > 0) {
+        key = 'rabbit_hop_1';
+      } else {
+        key = Math.floor(p.animTimer * 8) % 2 === 0 ? 'rabbit_hop_0' : 'rabbit_hop_1';
+      }
+      drawYOffset = -1;
+    } else if (p.animalKind === 'snail') {
+      if (p.isShellProtected) {
+        key = 'snail_scared';
+      } else if (p.munchTargetId !== null) {
+        key = Math.floor(p.animTimer * 8) % 2 === 0 ? 'snail_munch_0' : 'snail_munch_1';
+      } else {
+        const rate = Math.abs(p.vx) > 6 ? 7 : 3;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'snail_crawl_0' : 'snail_crawl_1';
+      }
+    } else if (p.animalKind === 'hedgehog') {
+      if (p.invulnTimer > 0.9) {
+        key = 'hedgehog_scared';
+      } else if (p.isShellProtected) {
+        key = 'hedgehog_curled';
+      } else {
+        const rate = Math.abs(p.vx) > 6 ? 8 : 3;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'hedgehog_walk_0' : 'hedgehog_walk_1';
+      }
+    } else if (p.animalKind === 'crow') {
+      if (p.invulnTimer > 0.9) {
+        key = 'crow_scared';
+      } else if (p.munchTargetId !== null) {
+        key = Math.floor(p.animTimer * 10) % 2 === 0 ? 'crow_peck_0' : 'crow_peck_1';
+      } else {
+        const rate = p.dashTimer > 0 ? 18 : 10;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'crow_fly_0' : 'crow_fly_1';
+      }
+    } else if (p.animalKind === 'deer') {
+      if (p.invulnTimer > 0.9) {
+        key = 'deer_scared';
+      } else if (p.munchTargetId !== null) {
+        key = Math.floor(p.animTimer * 8) % 2 === 0 ? 'deer_munch_0' : 'deer_munch_1';
+      } else if (!p.onGround || p.dashTimer > 0) {
+        key = 'deer_jump';
+      } else {
+        const rate = Math.abs(p.vx) > 6 ? 8 : 3;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'deer_walk_0' : 'deer_walk_1';
+      }
+    } else if (p.animalKind === 'donkey') {
+      if (p.invulnTimer > 0.9) {
+        key = 'donkey_scared';
+      } else if (p.dashTimer > 0) {
+        key = 'donkey_annoyed';
+      } else if (p.munchTargetId !== null) {
+        key = Math.floor(p.animTimer * 7) % 2 === 0 ? 'donkey_munch_0' : 'donkey_munch_1';
+      } else {
+        const rate = Math.abs(p.vx) > 6 ? 7 : 3;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'donkey_walk_0' : 'donkey_walk_1';
+      }
+    } else if (p.animalKind === 'mole') {
+      if (p.isBurrowing) {
+        key = Math.floor(p.animTimer * 12) % 2 === 0 ? 'mole_mound_0' : 'mole_mound_1';
+      } else if (p.invulnTimer > 0.9) {
+        key = 'mole_scared';
+      } else {
+        const rate = Math.abs(p.vx) > 6 ? 8 : 4;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'mole_peek_0' : 'mole_peek_1';
+      }
+    } else if (p.animalKind === 'boar') {
+      if (p.invulnTimer > 0.9) {
+        key = 'boar_scared';
+      } else if (p.dashTimer > 0) {
+        key = Math.floor(p.animTimer * 16) % 2 === 0 ? 'boar_charge_0' : 'boar_charge_1';
+      } else {
+        const rate = Math.abs(p.vx) > 6 ? 8 : 3;
+        key = Math.floor(p.animTimer * rate) % 2 === 0 ? 'boar_walk_0' : 'boar_walk_1';
+      }
+    }
+
+    // Protective shimmering bubble around tucked Snail / curled Hedgehog!
+    if (p.isShellProtected) {
+      const cx = Math.round(p.x + p.w / 2);
+      const cy = Math.round(p.y + p.h / 2);
+      const isSpiky = p.animalKind === 'hedgehog';
+      ctx.save();
+      ctx.strokeStyle = isSpiky
+        ? Math.floor(time * 12) % 2 === 0
+          ? '#ffd166'
+          : '#ff8da1'
+        : Math.floor(time * 12) % 2 === 0
+          ? '#70ddff'
+          : '#fff5b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = isSpiky ? 'rgba(255, 209, 102, 0.16)' : 'rgba(112, 221, 255, 0.18)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Subtle dirt halo when Mole is burrowing underground
+    if (p.isBurrowing) {
+      ctx.fillStyle = 'rgba(125, 74, 43, 0.45)';
+      ctx.fillRect(Math.round(p.x - 2), Math.round(p.y + p.h - 4), p.w + 4, 5);
+    }
+
+    drawSprite(ctx, key, p.x, p.y + drawYOffset, flipX);
+
+    // Extra armor shield pips for Donkey & Boss Willi
+    if (p.maxArmorHits > 0) {
+      const barW = p.maxArmorHits * 6 + 2;
+      const bx = Math.round(p.x + p.w / 2 - barW / 2);
+      const by = Math.round(p.y - 12);
+      ctx.fillStyle = '#261b18';
+      ctx.fillRect(bx, by, barW, 4);
+      for (let i = 0; i < p.maxArmorHits; i++) {
+        ctx.fillStyle = i < p.armorHits ? '#ffbe76' : '#4a302b';
+        ctx.fillRect(bx + 1 + i * 6, by + 1, 5, 2);
+      }
+    }
+
+    // Tiny golden arrow indicator above the playable animal so you spot yourself effortlessly
+    const ax = Math.round(p.x + p.w / 2);
+    const arrowBase = p.maxArmorHits > 0 ? p.y - 17 : p.y - 8;
+    const ay = Math.round(arrowBase + Math.sin(time * 8) * 1.2);
+    ctx.fillStyle = '#261b18';
+    ctx.fillRect(ax - 3, ay - 2, 6, 3);
+    ctx.fillRect(ax - 2, ay + 1, 4, 2);
+    ctx.fillRect(ax - 1, ay + 3, 2, 1);
+    ctx.fillStyle = p.isShellProtected || p.isBurrowing ? '#70ddff' : '#ffe270';
+    ctx.fillRect(ax - 2, ay - 1, 4, 2);
+    ctx.fillRect(ax - 1, ay + 1, 2, 2);
+    return;
   }
 
   let key: SpriteKey = 'player_idle_0';
@@ -570,6 +726,58 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: number): voi
   if (p.slimeSlowTimer > 0) {
     ctx.fillStyle = '#a4f57a';
     ctx.fillRect(Math.round(p.x + 1), Math.round(p.y + p.h - 2), p.w - 2, 2);
+  }
+}
+
+function drawAiGardener(ctx: CanvasRenderingContext2D, ai: AiGardener, time: number): void {
+  const flipX = ai.facing === -1;
+
+  if (ai.onGround) {
+    ctx.fillStyle = 'rgba(20, 30, 18, 0.34)';
+    ctx.fillRect(Math.round(ai.x + 1), Math.round(ai.y + ai.h - 1), ai.w - 2, 2);
+  }
+
+  // Slight warning ring when telegraphing a water spray!
+  if (ai.state === 'telegraph' && Math.floor(time * 20) % 2 === 0) {
+    ctx.fillStyle = 'rgba(255, 107, 107, 0.28)';
+    ctx.fillRect(Math.round(ai.x - 3), Math.round(ai.y - 2), ai.w + 6, ai.h + 4);
+  }
+
+  let key: SpriteKey = 'player_idle_0';
+  if (ai.sprayAnimTimer > 0 || ai.state === 'spraying') {
+    key = 'player_spray';
+  } else if (!ai.onGround) {
+    key = ai.vy < 0 ? 'player_jump' : 'player_fall';
+  } else if (Math.abs(ai.vx) > 8) {
+    key = Math.floor(ai.animTimer * 9) % 2 === 0 ? 'player_run_0' : 'player_run_1';
+  } else if (ai.blinkTimer > 0 && ai.blinkTimer < 0.14) {
+    key = 'player_blink';
+  } else {
+    key = Math.floor(ai.animTimer * 3) % 2 === 0 ? 'player_idle_0' : 'player_idle_1';
+  }
+
+  drawSprite(ctx, key, ai.x - 2, ai.y - 1, flipX);
+
+  if (ai.slimeSlowTimer > 0) {
+    ctx.fillStyle = '#a4f57a';
+    ctx.fillRect(Math.round(ai.x + 1), Math.round(ai.y + ai.h - 2), ai.w - 2, 2);
+  }
+
+  if (ai.emote && ai.emoteTimer > 0) {
+    const emoteKey: SpriteKey | null =
+      ai.emote === '!'
+        ? 'emote_bang'
+        : ai.emote === 'heart'
+          ? 'emote_heart'
+          : ai.emote === 'anger'
+            ? 'emote_anger'
+            : ai.emote === 'sweat'
+              ? 'emote_sweat'
+              : null;
+    if (emoteKey) {
+      const ebob = Math.sin(time * 16) * 1.5;
+      drawSprite(ctx, emoteKey, ai.x + ai.w / 2 - 4, ai.y - 12 + ebob);
+    }
   }
 }
 

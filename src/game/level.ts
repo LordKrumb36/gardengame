@@ -1,4 +1,12 @@
-import { AnimalKind, GAME_WIDTH, GROUND_Y, Platform, PowerUpKind, VeggieKind } from './types';
+import {
+  AnimalKind,
+  GAME_WIDTH,
+  GROUND_Y,
+  Platform,
+  PlayableAnimalKind,
+  PowerUpKind,
+  VeggieKind,
+} from './types';
 
 export const PLATFORMS: Platform[] = [
   // Ebene 0: Hauptboden (durchgehend solide)
@@ -332,6 +340,213 @@ export const ANIMAL_CONFIGS: Record<AnimalKind, AnimalConfig> = {
     canJumpHigh: false,
     isBoss: true,
     description: 'Der pummelige Garten-Boss! Braucht 4 Treffer & droppt Power-ups!',
+  },
+};
+
+export interface PlayableAnimalConfig {
+  kind: PlayableAnimalKind;
+  name: string;
+  title: string;
+  w: number;
+  h: number;
+  speed: number;
+  jumpVy: number;
+  munchDps: number;
+  favoriteVeggie: VeggieKind;
+  abilityName: string;
+  abilityShort: string;
+  abilityKind: 'dash' | 'shield' | 'burrow' | 'shove' | 'charge';
+  abilityCost: number;
+  abilityColor: string;
+  energyRegen: number;
+  flying?: boolean;
+  spiky?: boolean;
+  maxArmor: number;
+  sprite:
+    | 'rabbit_hop_0'
+    | 'snail_crawl_0'
+    | 'hedgehog_walk_0'
+    | 'crow_fly_0'
+    | 'deer_walk_0'
+    | 'donkey_walk_0'
+    | 'mole_peek_0'
+    | 'boar_walk_0';
+  tip: string;
+}
+
+export const PLAYABLE_ANIMAL_ORDER: PlayableAnimalKind[] = [
+  'rabbit',
+  'snail',
+  'hedgehog',
+  'crow',
+  'deer',
+  'donkey',
+  'mole',
+  'boar',
+];
+
+export const PLAYABLE_ANIMAL_CONFIGS: Record<PlayableAnimalKind, PlayableAnimalConfig> = {
+  rabbit: {
+    kind: 'rabbit',
+    name: 'Hoppel',
+    title: 'Hase',
+    w: 16,
+    h: 15,
+    speed: 148,
+    jumpVy: -328,
+    munchDps: 175,
+    favoriteVeggie: 'carrot',
+    abilityName: 'Turbo-Hopser',
+    abilityShort: 'DASH',
+    abilityKind: 'dash',
+    abilityCost: 38,
+    abilityColor: '#ffe270',
+    energyRegen: 30,
+    maxArmor: 0,
+    sprite: 'rabbit_hop_0',
+    tip: 'E/Shift = Turbo-Hopser-Dash! Liebt Karotten!',
+  },
+  snail: {
+    kind: 'snail',
+    name: 'Schleimi',
+    title: 'Schnecke',
+    w: 16,
+    h: 13,
+    speed: 82,
+    jumpVy: -296,
+    munchDps: 155,
+    favoriteVeggie: 'lettuce',
+    abilityName: 'Häuschen-Schutz',
+    abilityShort: 'SCHUTZ',
+    abilityKind: 'shield',
+    abilityCost: 36,
+    abilityColor: '#70ddff',
+    energyRegen: 34,
+    maxArmor: 0,
+    sprite: 'snail_crawl_0',
+    tip: 'E/Shift halten = Häuschen-Schutz! Schleim bremst!',
+  },
+  hedgehog: {
+    kind: 'hedgehog',
+    name: 'Pieksi',
+    title: 'Igel',
+    w: 16,
+    h: 13,
+    speed: 112,
+    jumpVy: -302,
+    munchDps: 165,
+    favoriteVeggie: 'radish',
+    abilityName: 'Stachel-Kugel',
+    abilityShort: 'KUGEL',
+    abilityKind: 'shield',
+    abilityCost: 34,
+    abilityColor: '#ffd166',
+    energyRegen: 32,
+    spiky: true,
+    maxArmor: 0,
+    sprite: 'hedgehog_walk_0',
+    tip: 'E/Shift halten = Stachel-Kugel! Gärtner prallt ab!',
+  },
+  crow: {
+    kind: 'crow',
+    name: 'Krächz',
+    title: 'Krähe',
+    w: 18,
+    h: 15,
+    speed: 138,
+    jumpVy: -120,
+    munchDps: 165,
+    favoriteVeggie: 'tomato',
+    abilityName: 'Sturzflug',
+    abilityShort: 'FLUG',
+    abilityKind: 'dash',
+    abilityCost: 36,
+    abilityColor: '#a8b8ff',
+    energyRegen: 32,
+    flying: true,
+    maxArmor: 0,
+    sprite: 'crow_fly_0',
+    tip: 'W/S = Fliegen! E/Shift = Sturzflug-Boost!',
+  },
+  deer: {
+    kind: 'deer',
+    name: 'Flitzi',
+    title: 'Reh',
+    w: 20,
+    h: 20,
+    speed: 164,
+    jumpVy: -362,
+    munchDps: 170,
+    favoriteVeggie: 'tomato',
+    abilityName: 'Eleganz-Satz',
+    abilityShort: 'SATZ',
+    abilityKind: 'dash',
+    abilityCost: 40,
+    abilityColor: '#ffbe76',
+    energyRegen: 30,
+    maxArmor: 0,
+    sprite: 'deer_walk_0',
+    tip: 'Super-Sprung! E/Shift = weiter Eleganz-Satz!',
+  },
+  donkey: {
+    kind: 'donkey',
+    name: 'Brummi',
+    title: 'Esel',
+    w: 22,
+    h: 20,
+    speed: 108,
+    jumpVy: -298,
+    munchDps: 185,
+    favoriteVeggie: 'pumpkin',
+    abilityName: 'I-Ah-Rempler',
+    abilityShort: 'I-AH',
+    abilityKind: 'shove',
+    abilityCost: 48,
+    abilityColor: '#cbd5e1',
+    energyRegen: 28,
+    maxArmor: 1,
+    sprite: 'donkey_walk_0',
+    tip: '1x Sturkopf-Panzer! E/Shift = I-Ah-Schockwelle!',
+  },
+  mole: {
+    kind: 'mole',
+    name: 'Buddel',
+    title: 'Maulwurf',
+    w: 16,
+    h: 14,
+    speed: 106,
+    jumpVy: -294,
+    munchDps: 175,
+    favoriteVeggie: 'radish',
+    abilityName: 'Abtauchen',
+    abilityShort: 'GRABEN',
+    abilityKind: 'burrow',
+    abilityCost: 34,
+    abilityColor: '#d9a473',
+    energyRegen: 32,
+    maxArmor: 0,
+    sprite: 'mole_peek_0',
+    tip: 'E/Shift halten = Tunnel-Modus (immun & flink)!',
+  },
+  boar: {
+    kind: 'boar',
+    name: 'Boss Willi',
+    title: 'Wildschwein',
+    w: 26,
+    h: 20,
+    speed: 122,
+    jumpVy: -302,
+    munchDps: 200,
+    favoriteVeggie: 'pumpkin',
+    abilityName: 'Staub-Sprint',
+    abilityShort: 'SPRINT',
+    abilityKind: 'charge',
+    abilityCost: 44,
+    abilityColor: '#ff9f43',
+    energyRegen: 28,
+    maxArmor: 1,
+    sprite: 'boar_walk_0',
+    tip: '1x Panzer! E/Shift = Staub-Sprint (rammt Gärtner)!',
   },
 };
 

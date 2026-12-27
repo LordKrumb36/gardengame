@@ -32,12 +32,28 @@ npm run preview   # Produktions-Build lokal testen
 - `src/game/storage.ts` – Highscore-/Statistik-Speicherung in `localStorage` & `window.parent.postMessage`
 
 ## Spielmechaniken
+### Spielmodi (3 Modi)
+- **Gärtner (Klassisch):** Gemüse ernten und die 8 Gartentiere mit Gießkanne oder Kopf-Boop verscheuchen.
+- **Abwechselnd:** Ungerade Tage als **Gärtner**, gerade Tage rotierend als eines der **8 Tiere** (Hoppel → Schleimi → Pieksi → Krächz → Flitzi → Brummi → Buddel → Boss Willi).
+- **Tier-Modus:** Direkt eines der 8 Tiere wählen und mitten im Spiel per **`Q` / `Tab`** (oder HUD-Button) durchwechseln. Der **KI-Gärtner** verfolgt dich mit fairem **`!`-Warnzeichen** vorm Gießkannen-Spritzen und erntet nebenbei reifes Gemüse weg.
+
 ### Steuerung
-- **`A` / `D`** oder **`←` / `→`**: Laufen
-- **`W` / `↑` / `Leertaste`**: Springen & Kopf-Boop auf Tiere
-- **`S` / `↓`**: Durch Einweg-Plattformen nach unten fallen
-- **`E` / `F` / `J` / `X` / `Shift`**: Gießkanne spritzen (verscheucht Tiere & lässt junge Sprossen schneller wachsen)
+- **`A` / `D`** oder **`←` / `→`**: Laufen (bei **Krähe Krächz**: horizontal fliegen)
+- **`W` / `↑` / `Leertaste`**: Springen & Kopf-Boop auf Tiere (bei **Krähe**: hochfliegen)
+- **`S` / `↓`**: Durch Einweg-Plattformen nach unten fallen (bei **Krähe**: runterfliegen)
+- **`E` / `F` / `J` / `X` / `Shift`**: Gießkanne spritzen (Gärtner) bzw. Spezialfähigkeit (Tier)
+- **`Q` / `Tab`**: Im **Tier-Modus** zwischen allen 8 Tieren wechseln
 - **`P` / `Esc`**: Pause (`Enter` startet auf Titel-/Game-Over-Screen)
+
+### Spielbare Tiere & Spezialfähigkeiten (`E` / `F` / `Shift`)
+- **Hase (`Hoppel`):** **Turbo-Hopser-Dash** (flinkes Ausweichen), liebt Karotten (+50% & schneller)
+- **Schnecke (`Schleimi`):** **Häuschen-Schutz** (halten: blockt Wasser & lässt Gärtner abprallen) + verlangsamende Schleimspur, liebt Salat
+- **Igel (`Pieksi`):** **Stachel-Kugel** (halten: blockt Wasser, leichtes Rollen) + stacheliger Rücken gegen Sprünge, liebt Radieschen
+- **Krähe (`Krächz`):** **Freies Fliegen** (`W`/`S`) + **Sturzflug-Boost**, liebt Tomaten
+- **Reh (`Flitzi`):** **Super-Sprung** + **Eleganz-Satz** (weiter Bogensprung), liebt Tomaten
+- **Esel (`Brummi`):** **1x Sturkopf-Panzer** (regeneriert sich) + **I-Ah-Schockwelle** (schubst & betäubt Gärtner), liebt Kürbisse
+- **Maulwurf (`Buddel`):** **Abtauchen / Tunnel-Modus** (halten: immun & flink unter der Erde), liebt Radieschen
+- **Wildschwein (`Boss Willi`):** **1x Panzer** + **Staub-Sprint** (wasserimmun, rammt Gärtner für +120 Pkt!), liebt Kürbisse
 
 ### Gemüse (6 Sorten)
 - **Radieschen** (80 Pkt), **Karotte** (100 Pkt), **Salatkopf** (120 Pkt), **Tomate** (150 Pkt), **Kürbis** (200 Pkt, zäh beim Knabbern)
